@@ -1,4 +1,4 @@
-"""CLI: voice-agent {check, ask, eval, run, submission-check}."""
+"""CLI: voice-agent {check, ask, eval, run, latency, submission-check}."""
 
 from __future__ import annotations
 
@@ -7,10 +7,12 @@ import os
 import re
 import subprocess
 import sys
+from glob import glob
 
 from .config import PROJECT_ROOT, ConfigError, load_config
 from .evaluation import accuracy, load_cases, run_eval
 from .knowledge import KnowledgeBase
+from .latency import STAGE_NAMES, summarize_files
 from .tools import search_knowledge
 
 EVAL_PATH = PROJECT_ROOT / "eval" / "questions.json"
@@ -129,6 +131,26 @@ def cmd_run(args: argparse.Namespace) -> int:
     return subprocess.call(cmd, env=os.environ.copy())
 
 
+def cmd_latency(args: argparse.Namespace) -> int:
+    """In latency trung bình và p90. Tự mở rộng dấu * vì PowerShell không làm việc đó."""
+    paths = sorted({p for pattern in args.paths for p in (glob(pattern) or [pattern])})
+    try:
+        summary = summarize_files(paths)
+    except OSError as exc:
+        print(f"✗ Không đọc được transcript: {exc}")
+        return 1
+    if summary is None:
+        print("✗ Chưa có số đo latency. Chạy voice-agent run và hỏi vài câu trước.")
+        return 1
+    print(f"Số lượt đo: {summary.count} (từ {len(paths)} file)")
+    print(f"Latency trung bình: {summary.mean:.2f}s")
+    print(f"Latency p90:        {summary.p90:.2f}s")
+    print("Trung bình từng chặng:")
+    for name, secs in summary.stages.items():
+        print(f"  {secs:5.2f}s  {STAGE_NAMES.get(name, name)}")
+    return 0
+
+
 def has_video_link(text: str) -> bool:
     """Có link file Google Drive không (chỉ kiểm tra dạng link, không kiểm tra quyền xem)."""
     return DRIVE_FILE_LINK.search(text) is not None
@@ -218,6 +240,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--host", default="localhost")
     run.add_argument("--port", type=int, default=7860)
     run.set_defaults(func=cmd_run)
+
+    lat = sub.add_parser("latency", help="Latency trung bình và p90 từ logs/transcript-*.jsonl")
+    lat.add_argument("paths", nargs="+")
+    lat.set_defaults(func=cmd_latency)
 
     sub.add_parser("submission-check", help="Checklist trước khi nộp bài").set_defaults(
         func=cmd_submission_check

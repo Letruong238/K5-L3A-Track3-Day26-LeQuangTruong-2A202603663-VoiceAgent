@@ -1,6 +1,6 @@
 """Voice agent hỏi đáp — pipeline Pipecat.
 
-    Mic ─► transport.input ─► STT ─► user aggregator ─► LLM (+tool search_knowledge)
+    Mic ─► transport.input ─► STT ─► user aggregator ─► tra tài liệu ─► LLM (+tool search_knowledge)
          ─► TTS ─► transport.output ─► Loa
                                    └─► assistant aggregator (lưu lịch sử hội thoại)
 
@@ -30,7 +30,9 @@ from pipecat.turns.user_mute.always_user_mute_strategy import AlwaysUserMuteStra
 from pipecat.workers.runner import WorkerRunner
 
 from .config import AgentConfig, load_config
+from .grounding import KnowledgePrefetcher
 from .knowledge import KnowledgeBase
+from .latency import build_latency_observer
 from .prompts import build_system_prompt
 from .services import build_llm, build_stt, build_tts, build_vad
 from .tools import SEARCH_KNOWLEDGE, knowledge_tool_schema, make_knowledge_handler
@@ -63,6 +65,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
             transport.input(),
             stt,
             user_aggregator,
+            KnowledgePrefetcher(kb, cfg),  # tra tài liệu trước, không chờ LLM tự quyết
             llm,
             tts,
             transport.output(),
@@ -74,12 +77,15 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
         pipeline,
         # enable_metrics: log TTFB/processing time của STT, LLM, TTS -> dùng cho bảng latency.
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
+        observers=[build_latency_observer(transcript)],
     )
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
     await runner.add_workers(worker)
 
-    @user_aggregator.event_handler("on_user_turn_stopped")
-    async def on_user_turn_stopped(aggregator, strategy, message):
+    # Ghi lúc câu nói được đưa vào ngữ cảnh của LLM: mọi câu bot nghe được đều có trong transcript.
+    # Sự kiện on_user_turn_stopped bỏ sót vài câu (thấy rõ sau khi người dùng ngắt lời bot).
+    @user_aggregator.event_handler("on_user_turn_message_added")
+    async def on_user_turn_message_added(aggregator, message):
         transcript.write("user", message.content)
 
     @assistant_aggregator.event_handler("on_assistant_turn_stopped")

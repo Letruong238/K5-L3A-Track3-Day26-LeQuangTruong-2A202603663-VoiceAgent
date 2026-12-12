@@ -12,7 +12,10 @@ LOG_DIR = PROJECT_ROOT / "logs"
 
 
 class TranscriptLogger:
-    """Mỗi dòng: {"ts", "session", "role", "text", ...extra}. Không ghi audio, không ghi key."""
+    """Mỗi dòng: {"ts", "session", "role", "text", ...extra}. Không ghi audio, không ghi key.
+
+    Dòng số đo (write_event) có "event" thay cho "role" và "text".
+    """
 
     def __init__(self, session_id: str, log_dir: Path = LOG_DIR):
         self.session_id = session_id
@@ -22,13 +25,14 @@ class TranscriptLogger:
     def write(self, role: str, text: str | None, **extra: object) -> None:
         if not text:
             return
-        record = {
-            "ts": round(time.time(), 3),
-            "session": self.session_id,
-            "role": role,
-            "text": text,
-            **extra,
-        }
+        self._append({"role": role, "text": text, **extra})
+
+    def write_event(self, event: str, **data: object) -> None:
+        """Ghi một sự kiện không phải lời thoại, ví dụ số đo latency."""
+        self._append({"event": event, **data})
+
+    def _append(self, data: dict[str, object]) -> None:
+        record = {"ts": round(time.time(), 3), "session": self.session_id, **data}
         with self.path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(record, ensure_ascii=False) + "\n")
 
