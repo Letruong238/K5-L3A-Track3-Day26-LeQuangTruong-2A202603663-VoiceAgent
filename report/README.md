@@ -2,9 +2,9 @@
 
 ## Người nộp
 
-- Họ tên và MSSV (hoặc tên nhóm):
-- Lớp (L3A / L3B):
-- Domain đã chọn:
+- Họ tên và MSSV (hoặc tên nhóm): Lê Quang Trường - 2A202603663 (làm cá nhân)
+- Lớp (L3A / L3B): L3A
+- Domain đã chọn: Thủ tục cấp, cấp đổi, cấp lại thẻ căn cước
 
 ## Video demo
 
@@ -17,6 +17,5 @@ Link video: <dán link Google Drive vào đây>
 
 | Công cụ | Dùng cho phần nào |
 | --- | --- |
-| | |
-
-Không dùng AI thì ghi "Không sử dụng".
+| Claude (Claude Code) | Cài đặt; soạn `knowledge/faq.md` từ văn bản luật và `eval/questions.json`; viết code `grounding.py`, `latency.py`, `scripts/` và test; chạy đo tuning; soạn `ARCHITECTURE.md`, `docs/EVALUATION.md` từ số đo |
+| Cartesia (giọng máy) | Đọc 6 câu hỏi dùng để đo tuning ở `ARCHITECTURE.md` mục 4 |
